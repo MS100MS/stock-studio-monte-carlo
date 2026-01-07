@@ -1,0 +1,1785 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stock Price Monte Carlo Simulator</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            /* Light Mode */
+            --bg-primary: #f8f9fa;
+            --bg-secondary: #ffffff;
+            --bg-tertiary: #e9ecef;
+            --text-primary: #2c3e50;
+            --text-secondary: #4a5568;
+            --accent-green: #27ae60;
+            --accent-red: #e74c3c;
+            --accent-blue: #3498db;
+            --accent-yellow: #f39c12;
+            --border-color: #dee2e6;
+            --chart-bg: #ffffff;
+            --chart-grid: rgba(0, 0, 0, 0.05);
+            --chart-line: #3498db;
+            --chart-fill: rgba(52, 152, 219, 0.1);
+            
+            /* Light Mode Scenario Colors */
+            --scenario-bear-light: linear-gradient(135deg, #8B0000 0%, #B22222 100%);
+            --scenario-base-light: linear-gradient(135deg, #556B2F 0%, #6B8E23 100%);
+            --scenario-bull-light: linear-gradient(135deg, #1a5276 0%, #2E8B57 100%);
+            
+            /* Gradient colors for light mode */
+            --gradient-primary: linear-gradient(90deg, #2d5016 0%, #1a5276 100%);
+            --gradient-secondary: linear-gradient(90deg, #3498db 0%, #2ecc71 100%);
+        }
+
+        .dark-mode {
+            /* Dark Mode */
+            --bg-primary: #121212;
+            --bg-secondary: #1e1e1e;
+            --bg-tertiary: #2d2d2d;
+            --text-primary: #ffffff;
+            --text-secondary: #b0b0b0;
+            --accent-green: #2ecc71;
+            --accent-red: #e74c3c;
+            --accent-blue: #3498db;
+            --accent-yellow: #f1c40f;
+            --border-color: #404040;
+            --chart-bg: #1e1e1e;
+            --chart-grid: rgba(255, 255, 255, 0.1);
+            --chart-line: #4dabf7; /* Blue for dark mode */
+            --chart-fill: rgba(77, 171, 247, 0.1); /* Blue for dark mode */
+            
+            /* Dark Mode Scenario Colors */
+            --scenario-bear-dark: linear-gradient(135deg, #5C2E2E 0%, #7A3E3E 100%);
+            --scenario-base-dark: linear-gradient(135deg, #3A4A2F 0%, #4A5A3F 100%);
+            --scenario-bull-dark: linear-gradient(135deg, #2D4F6D 0%, #3A5F7D 100%);
+            
+            /* Gradient colors for dark mode */
+            --gradient-primary: linear-gradient(90deg, #4dabf7 0%, #3498db 100%);
+            --gradient-secondary: linear-gradient(90deg, #2ecc71 0%, #27ae60 100%);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1800px;
+            margin: 0 auto;
+            background: var(--bg-secondary);
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Theme Toggle */
+        .theme-toggle {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            display: flex;
+            gap: 10px;
+        }
+
+        .theme-btn {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            border: 2px solid var(--border-color);
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            transition: all 0.3s ease;
+        }
+
+        .theme-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+
+        /* Header */
+        header {
+            background: linear-gradient(90deg, #2d5016 0%, #1a5276 100%);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .dark-mode header {
+            background: linear-gradient(90deg, #1a5276 0%, #3498db 100%);
+            color: #ffffff;
+        }
+
+        h1 {
+            font-size: 2rem;
+            margin-bottom: 5px;
+        }
+
+        /* Main Layout */
+        .main-content {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 20px;
+            padding: 20px;
+        }
+
+        @media (max-width: 1200px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Input Section */
+        .input-section {
+            background: var(--bg-tertiary);
+            border-radius: 8px;
+            padding: 20px;
+            height: fit-content;
+        }
+
+        /* Gradient Headings - FIXED */
+        h2 {
+            margin-bottom: 15px;
+            font-size: 1.3rem;
+            padding-bottom: 8px;
+            background: var(--gradient-primary);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            display: inline-block;
+            border-bottom: 2px solid transparent;
+            border-image: var(--gradient-primary);
+            border-image-slice: 1;
+        }
+
+        .input-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        input, select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: var(--accent-blue);
+            box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.2);
+        }
+
+        .btn {
+            background: var(--gradient-primary);
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            width: 100%;
+            font-weight: 600;
+            margin-top: 10px;
+            font-size: 16px;
+            transition: all 0.3s ease;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+
+        .btn-reset {
+            background: linear-gradient(90deg, #8B0000 0%, #B22222 100%);
+            color: white;
+        }
+
+        .dark-mode .btn-reset {
+            background: linear-gradient(90deg, #e74c3c 0%, #c0392b 100%);
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .button-group .btn {
+            flex: 1;
+            margin-top: 0;
+        }
+
+        /* Method Toggle */
+        .method-toggle {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            background: var(--bg-secondary);
+            border-radius: 8px;
+            padding: 5px;
+            border: 1px solid var(--border-color);
+        }
+
+        .method-btn {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            background: transparent;
+            color: var(--text-secondary);
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .method-btn:hover {
+            background: var(--bg-tertiary);
+        }
+
+        .method-btn.active {
+            background: var(--gradient-primary);
+            color: white;
+            box-shadow: 0 2px 8px rgba(52, 152, 219, 0.3);
+        }
+
+        .method-icon {
+            font-size: 1.1rem;
+        }
+
+        /* Method Description */
+        .method-description {
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            margin-top: 5px;
+            line-height: 1.4;
+        }
+
+        /* Chart Section */
+        .chart-section {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .chart-container-wrapper {
+            background: var(--chart-bg);
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+            border: 1px solid var(--border-color);
+        }
+
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .chart-header h2 {
+            margin: 0;
+            border: none;
+            padding: 0;
+        }
+
+        .chart-description {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            margin-top: 5px;
+        }
+
+        .chart-container {
+            height: 300px;
+            width: 100%;
+            position: relative;
+        }
+
+        /* STATISTICS WINDOWS */
+        .statistics-section {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .statistics-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+        }
+
+        .stat-card {
+            background: var(--bg-tertiary);
+            border-radius: 8px;
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+            border-top: 4px solid var(--accent-blue);
+            transition: transform 0.2s;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-2px);
+        }
+
+        .stat-title {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+
+        .stat-value {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .stat-card.mean {
+            border-top-color: var(--accent-green);
+        }
+
+        .stat-card.median {
+            border-top-color: var(--accent-yellow);
+        }
+
+        .stat-card.stddev {
+            border-top-color: var(--accent-red);
+        }
+
+        .stat-card.current {
+            border-top-color: var(--accent-blue);
+        }
+
+        /* Method Indicator */
+        .method-indicator {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-left: 10px;
+        }
+
+        .method-indicator.analytical {
+            background: var(--gradient-primary);
+            color: white;
+        }
+
+        .method-indicator.simulation {
+            background: linear-gradient(90deg, #f39c12 0%, #e67e22 100%);
+            color: #2c3e50;
+        }
+
+        .dark-mode .method-indicator.simulation {
+            color: white;
+        }
+
+        .indicator-icon {
+            font-size: 0.9rem;
+        }
+
+        /* Loading */
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: var(--bg-secondary);
+            border-radius: 10px;
+            z-index: 100;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .loader {
+            border: 4px solid var(--border-color);
+            border-top: 4px solid var(--accent-blue);
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Scenarios Section */
+        .scenario-section {
+            margin-top: 10px;
+        }
+
+        .scenario-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-top: 10px;
+        }
+
+        .scenario-box {
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            min-height: 140px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+
+        .scenario-box:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+        }
+
+        .light-mode .bear-case {
+            background: var(--scenario-bear-light);
+            color: white;
+        }
+
+        .light-mode .base-case {
+            background: var(--scenario-base-light);
+            color: white;
+        }
+
+        .light-mode .bull-case {
+            background: var(--scenario-bull-light);
+            color: white;
+        }
+
+        .dark-mode .bear-case {
+            background: var(--scenario-bear-dark);
+            color: white;
+        }
+
+        .dark-mode .base-case {
+            background: var(--scenario-base-dark);
+            color: white;
+        }
+
+        .dark-mode .bull-case {
+            background: var(--scenario-bull-dark);
+            color: white;
+        }
+
+        .scenario-title {
+            font-size: 0.95rem;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .scenario-price {
+            font-size: 1.6rem;
+            font-weight: 800;
+            margin-bottom: 5px;
+        }
+
+        .scenario-change {
+            font-size: 0.95rem;
+            font-weight: 600;
+            opacity: 0.9;
+        }
+
+        /* Probability Grid */
+        .probability-section {
+            margin-top: 20px;
+        }
+
+        .probability-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            margin-top: 10px;
+        }
+
+        .probability-box {
+            background: var(--bg-tertiary);
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+        }
+
+        .probability-title {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            margin-bottom: 10px;
+            min-height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .probability-value {
+            font-size: 1.8rem;
+            font-weight: 800;
+            color: var(--accent-blue);
+            margin-bottom: 5px;
+        }
+
+        .price-difference {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin-top: 5px;
+        }
+
+        /* Risk Section */
+        .risk-section {
+            margin-top: 20px;
+        }
+
+        .risk-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-top: 10px;
+        }
+
+        .risk-box {
+            background: var(--bg-tertiary);
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+        }
+
+        .risk-title {
+            font-size: 0.95rem;
+            color: var(--text-primary);
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+
+        .risk-value {
+            font-size: 1.8rem;
+            font-weight: 800;
+            color: var(--accent-blue);
+        }
+
+        footer {
+            text-align: center;
+            padding: 20px;
+            color: var(--text-secondary);
+            border-top: 1px solid var(--border-color);
+            font-size: 0.9rem;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .formula-note {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            font-style: italic;
+            margin-top: 5px;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .main-content {
+                padding: 15px;
+                gap: 15px;
+            }
+            
+            .statistics-grid,
+            .scenario-grid,
+            .probability-grid,
+            .risk-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .chart-container {
+                height: 250px;
+            }
+            
+            .stat-card,
+            .scenario-box,
+            .probability-box,
+            .risk-box {
+                padding: 15px;
+            }
+            
+            .stat-value,
+            .scenario-price,
+            .probability-value,
+            .risk-value {
+                font-size: 1.5rem;
+            }
+            
+            .method-toggle {
+                flex-direction: column;
+            }
+            
+            .button-group {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body class="light-mode">
+    <div class="theme-toggle">
+        <button class="theme-btn" id="themeToggle">🌙 Dark Mode</button>
+        <button class="theme-btn" id="refreshBtn">🔄 Clear All</button>
+    </div>
+
+    <div class="container">
+        <header>
+            <h1>Stock Price Monte Carlo Simulator</h1>
+            <p>Professional Risk Analysis with Multiple Calculation Methods</p>
+        </header>
+        
+        <div class="main-content">
+            <!-- Left: Inputs -->
+            <div class="input-section">
+                <h2>Simulation Parameters</h2>
+                
+                <div class="method-toggle">
+                    <button class="method-btn active" id="analyticalMethod">
+                        <span class="method-icon">📊</span>
+                        <span>Analytical Model</span>
+                    </button>
+                    <button class="method-btn" id="simulationMethod">
+                        <span class="method-icon">🎲</span>
+                        <span>Monte Carlo</span>
+                    </button>
+                </div>
+                
+                <div class="method-description" id="methodDescription">
+                    Uses mathematical formulas for instant, exact results
+                </div>
+                
+                <div class="input-group">
+                    <label for="currentPrice">Current Price ($)</label>
+                    <input type="number" id="currentPrice" value="146.21" step="0.01">
+                </div>
+                
+                <div class="input-group">
+                    <label for="annualReturn">Expected Return (%)</label>
+                    <input type="number" id="annualReturn" value="12" step="0.1">
+                </div>
+                
+                <div class="input-group">
+                    <label for="annualVolatility">Volatility (%)</label>
+                    <input type="number" id="annualVolatility" value="30" step="0.1">
+                </div>
+                
+                <div class="input-group">
+                    <label for="timeHorizon">Time Horizon (Years)</label>
+                    <input type="number" id="timeHorizon" value="1" step="0.1">
+                </div>
+                
+                <div class="input-group">
+                    <label for="high52Week">52-Week High ($)</label>
+                    <input type="number" id="high52Week" value="160" step="0.01">
+                </div>
+                
+                <div class="input-group">
+                    <label for="low52Week">52-Week Low ($)</label>
+                    <input type="number" id="low52Week" value="110" step="0.01">
+                </div>
+                
+                <div class="input-group" id="simulationGroup">
+                    <label for="numSimulations">Number of Simulations</label>
+                    <select id="numSimulations">
+                        <option value="1000">1,000 Simulations</option>
+                        <option value="5000">5,000 Simulations</option>
+                        <option value="10000">10,000 Simulations</option>
+                        <option value="50000">50,000 Simulations</option>
+                    </select>
+                </div>
+                
+                <div class="button-group">
+                    <button class="btn" id="runAnalysis">Run Analysis</button>
+                    <button class="btn btn-reset" id="resetBtn">
+                        <span class="reset-icon">🗑️</span>
+                        <span>Clear All Values</span>
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Right: Main Results Area -->
+            <div class="chart-section">
+                <!-- Chart with Statistics Below -->
+                <div class="chart-container-wrapper">
+                    <div class="chart-header">
+                        <h2>Price Distribution Analysis 
+                            <span class="method-indicator analytical" id="methodIndicator">
+                                <span class="indicator-icon">📊</span>
+                                <span>Analytical Model</span>
+                            </span>
+                        </h2>
+                    </div>
+                    <p class="chart-description" id="chartDescription">
+                        Using mathematical formulas based on Geometric Brownian Motion
+                    </p>
+                    <div class="chart-container">
+                        <canvas id="simulationChart"></canvas>
+                    </div>
+                    <div class="loading" id="loadingIndicator">
+                        <div class="loader"></div>
+                        <p>Running Monte Carlo simulations...</p>
+                    </div>
+                </div>
+                
+                <!-- Statistics Windows -->
+                <div class="statistics-section">
+                    <h2>Distribution Statistics</h2>
+                    <div class="statistics-grid">
+                        <div class="stat-card mean">
+                            <div class="stat-title">Mean Expected Price</div>
+                            <div class="stat-value" id="meanPrice">0.00</div>
+                        </div>
+                        <div class="stat-card median">
+                            <div class="stat-title">Median Price</div>
+                            <div class="stat-value" id="medianPrice">0.00</div>
+                        </div>
+                        <div class="stat-card stddev">
+                            <div class="stat-title">Standard Deviation</div>
+                            <div class="stat-value" id="stdDev">0.00</div>
+                        </div>
+                        <div class="stat-card current">
+                            <div class="stat-title">Current Price</div>
+                            <div class="stat-value" id="currentPriceDisplay">146.21</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Scenarios -->
+                <div class="scenario-section">
+                    <h2>Price Scenario Analysis</h2>
+                    <div class="scenario-grid">
+                        <div class="scenario-box bear-case">
+                            <div class="scenario-title">Bear Case (10th Percentile)</div>
+                            <div class="scenario-price" id="bearCase">0.00</div>
+                            <div class="scenario-change" id="bearChange">0.00%</div>
+                        </div>
+                        <div class="scenario-box base-case">
+                            <div class="scenario-title">Base Case (50th Percentile)</div>
+                            <div class="scenario-price" id="baseCase">0.00</div>
+                            <div class="scenario-change" id="baseChange">0.00%</div>
+                        </div>
+                        <div class="scenario-box bull-case">
+                            <div class="scenario-title">Bull Case (90th Percentile)</div>
+                            <div class="scenario-price" id="bullCase">0.00</div>
+                            <div class="scenario-change" id="bullChange">0.00%</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Probability -->
+                <div class="probability-section">
+                    <h2>Probability Analysis</h2>
+                    <div class="probability-grid">
+                        <div class="probability-box">
+                            <div class="probability-title">Probability > 52-Week High</div>
+                            <div class="probability-value" id="probAboveHigh">0%</div>
+                            <div class="price-difference" id="highDiff">+0.00% from current</div>
+                        </div>
+                        <div class="probability-box">
+                            <div class="probability-title">Probability of Loss</div>
+                            <div class="probability-value" id="probLoss">0%</div>
+                            <div class="price-difference">Below current price</div>
+                        </div>
+                        <div class="probability-box">
+                            <div class="probability-title">Probability < 52-Week Low</div>
+                            <div class="probability-value" id="probBelowLow">0%</div>
+                            <div class="price-difference" id="lowDiff">-0.00% from current</div>
+                        </div>
+                        <div class="probability-box">
+                            <div class="probability-title">Probability >20% Gain</div>
+                            <div class="probability-value" id="probGain20">0%</div>
+                            <div class="price-difference">Target: +20% return</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Risk -->
+                <div class="risk-section">
+                    <h2>Value at Risk Analysis</h2>
+                    <div class="risk-grid">
+                        <div class="risk-box">
+                            <div class="risk-title">1-Day 95% VaR</div>
+                            <div class="risk-value" id="var1day">0.00</div>
+                        </div>
+                        <div class="risk-box">
+                            <div class="risk-title">1-Week 95% VaR</div>
+                            <div class="risk-value" id="var1week">0.00</div>
+                        </div>
+                        <div class="risk-box">
+                            <div class="risk-title">Expected Upside</div>
+                            <div class="risk-value" id="expectedPositive">0.00</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <footer>
+            <p>© 2026 Stock Price Simulator | Professional Risk Analysis Dashboard</p>
+            <p class="formula-note">Calculations are based on the Geometric Brownian Motion model for stock price simulation.</p>
+        </footer>
+    </div>
+
+    <script>
+        // IMPROVED VERSION - Better naming and UX
+        
+        // Theme toggle
+        const themeToggle = document.getElementById('themeToggle');
+        const refreshBtn = document.getElementById('refreshBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        
+        // Chart instance
+        let myChart = null;
+        
+        // Current method
+        let currentMethod = 'analytical'; // 'analytical' or 'monte-carlo'
+        
+        // Get all elements
+        const runBtn = document.getElementById('runAnalysis');
+        const analyticalMethodBtn = document.getElementById('analyticalMethod');
+        const simulationMethodBtn = document.getElementById('simulationMethod');
+        const simulationGroup = document.getElementById('simulationGroup');
+        const methodIndicator = document.getElementById('methodIndicator');
+        const chartDescription = document.getElementById('chartDescription');
+        const methodDescription = document.getElementById('methodDescription');
+        const currentPriceInput = document.getElementById('currentPrice');
+        const loadingIndicator = document.getElementById('loadingIndicator');
+        
+        // Statistics elements
+        const elements = {
+            meanPrice: document.getElementById('meanPrice'),
+            medianPrice: document.getElementById('medianPrice'),
+            stdDev: document.getElementById('stdDev'),
+            currentPriceDisplay: document.getElementById('currentPriceDisplay'),
+            bearCase: document.getElementById('bearCase'),
+            baseCase: document.getElementById('baseCase'),
+            bullCase: document.getElementById('bullCase'),
+            bearChange: document.getElementById('bearChange'),
+            baseChange: document.getElementById('baseChange'),
+            bullChange: document.getElementById('bullChange'),
+            probAboveHigh: document.getElementById('probAboveHigh'),
+            probLoss: document.getElementById('probLoss'),
+            probBelowLow: document.getElementById('probBelowLow'),
+            probGain20: document.getElementById('probGain20'),
+            highDiff: document.getElementById('highDiff'),
+            lowDiff: document.getElementById('lowDiff'),
+            var1day: document.getElementById('var1day'),
+            var1week: document.getElementById('var1week'),
+            expectedPositive: document.getElementById('expectedPositive')
+        };
+        
+        // Initialize current price display
+        currentPriceInput.addEventListener('input', () => {
+            elements.currentPriceDisplay.textContent = parseFloat(currentPriceInput.value).toFixed(2);
+        });
+        
+        // Method toggle
+        analyticalMethodBtn.addEventListener('click', () => {
+            setMethod('analytical');
+        });
+        
+        simulationMethodBtn.addEventListener('click', () => {
+            setMethod('monte-carlo');
+        });
+        
+        function setMethod(method) {
+            currentMethod = method;
+            
+            // Update UI
+            if (method === 'analytical') {
+                analyticalMethodBtn.classList.add('active');
+                simulationMethodBtn.classList.remove('active');
+                simulationGroup.style.display = 'none';
+                
+                methodIndicator.innerHTML = '<span class="indicator-icon">📊</span><span>Analytical Model</span>';
+                methodIndicator.className = 'method-indicator analytical';
+                
+                chartDescription.textContent = 'Using mathematical formulas based on Geometric Brownian Motion';
+                methodDescription.textContent = 'Uses mathematical formulas for instant, exact results';
+            } else {
+                analyticalMethodBtn.classList.remove('active');
+                simulationMethodBtn.classList.add('active');
+                simulationGroup.style.display = 'block';
+                
+                methodIndicator.innerHTML = '<span class="indicator-icon">🎲</span><span>Monte Carlo</span>';
+                methodIndicator.className = 'method-indicator simulation';
+                
+                chartDescription.textContent = 'Using Monte Carlo simulations with random price paths';
+                methodDescription.textContent = 'Runs multiple simulations to estimate probability distributions';
+            }
+            
+            // Run analysis with new method
+            runAnalysis();
+        }
+        
+        // Theme toggle handler
+        themeToggle.addEventListener('click', () => {
+            document.body.classList.toggle('dark-mode');
+            document.body.classList.toggle('light-mode');
+            
+            themeToggle.textContent = document.body.classList.contains('dark-mode') 
+                ? '☀️ Light Mode' 
+                : '🌙 Dark Mode';
+            
+            // Update chart with new theme colors
+            if (myChart) {
+                updateChartColors();
+            }
+        });
+        
+        // Clear All button handler (top-right)
+        refreshBtn.addEventListener('click', () => {
+            clearAllValues();
+        });
+        
+        // Clear All Values button handler (in input section)
+        resetBtn.addEventListener('click', () => {
+            clearAllValues();
+        });
+        
+        // Clear all input values to 0
+        function clearAllValues() {
+            // Clear all number inputs to 0
+            document.getElementById('currentPrice').value = '0';
+            document.getElementById('annualReturn').value = '0';
+            document.getElementById('annualVolatility').value = '0';
+            document.getElementById('timeHorizon').value = '0';
+            document.getElementById('high52Week').value = '0';
+            document.getElementById('low52Week').value = '0';
+            
+            // Reset simulation dropdown to default
+            document.getElementById('numSimulations').value = '1000';
+            
+            // Update current price display
+            elements.currentPriceDisplay.textContent = '0.00';
+            
+            // Clear all result displays
+            elements.meanPrice.textContent = '0.00';
+            elements.medianPrice.textContent = '0.00';
+            elements.stdDev.textContent = '0.00';
+            
+            elements.bearCase.textContent = '0.00';
+            elements.baseCase.textContent = '0.00';
+            elements.bullCase.textContent = '0.00';
+            elements.bearChange.textContent = '0.00%';
+            elements.baseChange.textContent = '0.00%';
+            elements.bullChange.textContent = '0.00%';
+            
+            elements.probAboveHigh.textContent = '0%';
+            elements.probLoss.textContent = '0%';
+            elements.probBelowLow.textContent = '0%';
+            elements.probGain20.textContent = '0%';
+            
+            elements.highDiff.textContent = '+0.00% from current';
+            elements.lowDiff.textContent = '-0.00% from current';
+            
+            elements.var1day.textContent = '0.00';
+            elements.var1week.textContent = '0.00';
+            elements.expectedPositive.textContent = '0.00';
+            
+            // Clear the chart
+            if (myChart) {
+                myChart.destroy();
+                myChart = null;
+            }
+            
+            // Initialize an empty chart
+            const ctx = document.getElementById('simulationChart').getContext('2d');
+            const colors = getThemeColors();
+            
+            myChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['0'],
+                    datasets: [{
+                        label: 'No Data',
+                        data: [0],
+                        borderColor: colors.line,
+                        backgroundColor: colors.fill,
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.3,
+                        pointRadius: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { 
+                            display: false 
+                        },
+                        tooltip: {
+                            enabled: false
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Stock Price',
+                                color: colors.text,
+                                font: {
+                                    size: 14,
+                                    weight: 'bold'
+                                }
+                            },
+                            grid: {
+                                color: colors.grid,
+                                drawBorder: true,
+                                borderColor: colors.border
+                            },
+                            ticks: {
+                                color: colors.textSecondary
+                            }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: 'Probability Density',
+                                color: colors.text,
+                                font: {
+                                    size: 14,
+                                    weight: 'bold'
+                                }
+                            },
+                            grid: {
+                                color: colors.grid,
+                                drawBorder: true,
+                                borderColor: colors.border
+                            },
+                            ticks: {
+                                color: colors.textSecondary
+                            },
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+            
+            // Reset to analytical method
+            setMethod('analytical');
+            
+            // Show notification
+            showNotification('All values have been cleared to 0');
+        }
+        
+        function showNotification(message) {
+            // Remove existing notification if any
+            const existingNotification = document.querySelector('.notification');
+            if (existingNotification) {
+                existingNotification.remove();
+            }
+            
+            // Create notification element
+            const notification = document.createElement('div');
+            notification.className = 'notification';
+            notification.style.cssText = `
+                position: fixed;
+                top: 80px;
+                right: 20px;
+                background: var(--accent-blue);
+                color: white;
+                padding: 12px 20px;
+                border-radius: 5px;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+                z-index: 1001;
+                font-weight: 600;
+                animation: slideIn 0.3s ease;
+            `;
+            
+            // Add CSS for animation
+            const style = document.createElement('style');
+            style.textContent = `
+                @keyframes slideIn {
+                    from { transform: translateX(100%); opacity: 0; }
+                    to { transform: translateX(0); opacity: 1; }
+                }
+                @keyframes slideOut {
+                    from { transform: translateX(0); opacity: 1; }
+                    to { transform: translateX(100%); opacity: 0; }
+                }
+            `;
+            document.head.appendChild(style);
+            
+            notification.textContent = message;
+            document.body.appendChild(notification);
+            
+            // Remove notification after 3 seconds
+            setTimeout(() => {
+                notification.style.animation = 'slideOut 0.3s ease';
+                notification.style.transform = 'translateX(100%)';
+                notification.style.opacity = '0';
+                setTimeout(() => {
+                    if (notification.parentNode) {
+                        notification.parentNode.removeChild(notification);
+                    }
+                }, 300);
+            }, 3000);
+        }
+        
+        // Get theme colors - UPDATED FOR BLUE THEME IN DARK MODE
+        function getThemeColors() {
+            const isDark = document.body.classList.contains('dark-mode');
+            return {
+                bg: isDark ? '#1e1e1e' : '#ffffff',
+                grid: isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.05)',
+                line: isDark ? '#4dabf7' : '#3498db', // Blue for both modes
+                fill: isDark ? 'rgba(77, 171, 247, 0.1)' : 'rgba(52, 152, 219, 0.1)', // Blue for both modes
+                text: isDark ? '#ffffff' : '#2c3e50',
+                textSecondary: isDark ? '#b0b0b0' : '#4a5568',
+                border: isDark ? '#404040' : '#dee2e6'
+            };
+        }
+        
+        // Run analysis (either analytical or Monte Carlo)
+        function runAnalysis() {
+            if (currentMethod === 'analytical') {
+                runAnalyticalAnalysis();
+            } else {
+                runMonteCarloAnalysis();
+            }
+        }
+        
+        // Analytical mathematical analysis
+        function runAnalyticalAnalysis() {
+            // Get input values
+            const S0 = parseFloat(currentPriceInput.value) || 0;
+            const mu = (parseFloat(document.getElementById('annualReturn').value) || 0) / 100;
+            const sigma = (parseFloat(document.getElementById('annualVolatility').value) || 0) / 100;
+            const T = parseFloat(document.getElementById('timeHorizon').value) || 0;
+            const high52Week = parseFloat(document.getElementById('high52Week').value) || 0;
+            const low52Week = parseFloat(document.getElementById('low52Week').value) || 0;
+            
+            // Check if all values are 0
+            if (S0 === 0 && mu === 0 && sigma === 0 && T === 0) {
+                // Show empty results
+                updateDisplay(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, '0.00', '0.00', '0.00', '0.00', '0.00');
+                
+                // Create empty chart
+                const ctx = document.getElementById('simulationChart').getContext('2d');
+                const colors = getThemeColors();
+                
+                if (myChart) {
+                    myChart.destroy();
+                }
+                
+                myChart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: ['0'],
+                        datasets: [{
+                            label: 'No Data',
+                            data: [0],
+                            borderColor: colors.line,
+                            backgroundColor: colors.fill,
+                            borderWidth: 2,
+                            fill: true,
+                            tension: 0.3,
+                            pointRadius: 0
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { 
+                                display: false 
+                            },
+                            tooltip: {
+                                enabled: false
+                            }
+                        },
+                        scales: {
+                            x: {
+                                title: {
+                                    display: true,
+                                    text: 'Stock Price',
+                                    color: colors.text,
+                                    font: {
+                                        size: 14,
+                                        weight: 'bold'
+                                    }
+                                },
+                                grid: {
+                                    color: colors.grid,
+                                    drawBorder: true,
+                                    borderColor: colors.border
+                                },
+                                ticks: {
+                                    color: colors.textSecondary
+                                }
+                            },
+                            y: {
+                                title: {
+                                    display: true,
+                                    text: 'Probability Density',
+                                    color: colors.text,
+                                    font: {
+                                        size: 14,
+                                        weight: 'bold'
+                                    }
+                                },
+                                grid: {
+                                    color: colors.grid,
+                                    drawBorder: true,
+                                    borderColor: colors.border
+                                },
+                                ticks: {
+                                    color: colors.textSecondary
+                                },
+                                beginAtZero: true
+                            }
+                        }
+                    }
+                });
+                return;
+            }
+            
+            // Calculate distribution parameters using analytical formulas
+            const mean = S0 * Math.exp(mu * T); // Expected price
+            const variance = S0 * S0 * Math.exp(2 * mu * T) * (Math.exp(sigma * sigma * T) - 1);
+            const stdDev = Math.sqrt(variance); // Standard deviation
+            
+            // Percentiles using lognormal distribution
+            const z10 = -1.2816; // 10th percentile z-score
+            const z50 = 0;       // 50th percentile z-score (median)
+            const z90 = 1.2816;  // 90th percentile z-score
+            
+            const bearCase = S0 * Math.exp((mu - 0.5 * sigma * sigma) * T + z10 * sigma * Math.sqrt(T));
+            const baseCase = S0 * Math.exp((mu - 0.5 * sigma * sigma) * T + z50 * sigma * Math.sqrt(T));
+            const bullCase = S0 * Math.exp((mu - 0.5 * sigma * sigma) * T + z90 * sigma * Math.sqrt(T));
+            
+            // Probabilities using cumulative normal distribution
+            const logMean = (mu - 0.5 * sigma * sigma) * T;
+            const logStd = sigma * Math.sqrt(T);
+            
+            const probAboveHigh = 1 - cumulativeNormal(Math.log(Math.max(0.0001, high52Week/S0)), logMean, logStd);
+            const probLoss = cumulativeNormal(0, logMean, logStd); // log(1) = 0
+            const probBelowLow = cumulativeNormal(Math.log(Math.max(0.0001, low52Week/S0)), logMean, logStd);
+            const probGain20 = 1 - cumulativeNormal(Math.log(1.2), logMean, logStd);
+            
+            // Differences
+            const highDiff = ((high52Week - S0) / Math.max(1, S0) * 100).toFixed(2);
+            const lowDiff = ((S0 - low52Week) / Math.max(1, S0) * 100).toFixed(2);
+            
+            // VaR calculations
+            const var1day = (S0 * sigma / Math.sqrt(252) * 1.645).toFixed(2);
+            const var1week = (S0 * sigma / Math.sqrt(52) * 1.645).toFixed(2);
+            const expectedPositive = (bullCase - S0).toFixed(2);
+            
+            updateDisplay(mean, baseCase, stdDev, S0, bearCase, baseCase, bullCase, 
+                         probAboveHigh, probLoss, probBelowLow, probGain20, 
+                         highDiff, lowDiff, var1day, var1week, expectedPositive);
+            
+            // Update chart with analytical distribution
+            createAnalyticalChart(S0, mean, stdDev, bearCase, baseCase, bullCase);
+        }
+        
+        // Monte Carlo simulation analysis
+        function runMonteCarloAnalysis() {
+            // Get input values
+            const S0 = parseFloat(currentPriceInput.value) || 0;
+            const mu = (parseFloat(document.getElementById('annualReturn').value) || 0) / 100;
+            const sigma = (parseFloat(document.getElementById('annualVolatility').value) || 0) / 100;
+            const T = parseFloat(document.getElementById('timeHorizon').value) || 0;
+            
+            // Check if all values are 0
+            if (S0 === 0 && mu === 0 && sigma === 0 && T === 0) {
+                // Show empty results
+                updateDisplay(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, '0.00', '0.00', '0.00', '0.00', '0.00');
+                
+                // Create empty chart
+                const ctx = document.getElementById('simulationChart').getContext('2d');
+                const colors = getThemeColors();
+                
+                if (myChart) {
+                    myChart.destroy();
+                }
+                
+                myChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['0'],
+                        datasets: [{
+                            label: 'No Data',
+                            data: [0],
+                            backgroundColor: colors.fill.replace('0.1', '0.3'),
+                            borderColor: colors.line,
+                            borderWidth: 1,
+                            borderRadius: 2
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { 
+                                display: false 
+                            },
+                            tooltip: {
+                                enabled: false
+                            }
+                        },
+                        scales: {
+                            x: {
+                                title: {
+                                    display: true,
+                                    text: 'Stock Price',
+                                    color: colors.text,
+                                    font: {
+                                        size: 14,
+                                        weight: 'bold'
+                                    }
+                                },
+                                grid: {
+                                    color: colors.grid,
+                                    drawBorder: true,
+                                    borderColor: colors.border
+                                },
+                                ticks: {
+                                    color: colors.textSecondary
+                                }
+                            },
+                            y: {
+                                title: {
+                                    display: true,
+                                    text: 'Frequency (%)',
+                                    color: colors.text,
+                                    font: {
+                                        size: 14,
+                                        weight: 'bold'
+                                    }
+                                },
+                                grid: {
+                                    color: colors.grid,
+                                    drawBorder: true,
+                                    borderColor: colors.border
+                                },
+                                ticks: {
+                                    color: colors.textSecondary
+                                },
+                                beginAtZero: true
+                            }
+                        }
+                    }
+                });
+                return;
+            }
+            
+            loadingIndicator.style.display = 'block';
+            
+            const high52Week = parseFloat(document.getElementById('high52Week').value) || 0;
+            const low52Week = parseFloat(document.getElementById('low52Week').value) || 0;
+            const numSimulations = parseInt(document.getElementById('numSimulations').value) || 1000;
+            
+            // Run simulation asynchronously
+            setTimeout(() => {
+                const results = runMonteCarloSimulation(S0, mu, sigma, T, numSimulations);
+                const finalPrices = results.finalPrices;
+                
+                // Calculate statistics from simulation results
+                finalPrices.sort((a, b) => a - b);
+                
+                const mean = finalPrices.reduce((a, b) => a + b, 0) / finalPrices.length;
+                const median = finalPrices[Math.floor(finalPrices.length / 2)];
+                
+                const variance = finalPrices.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / finalPrices.length;
+                const stdDev = Math.sqrt(variance);
+                
+                const bearCase = finalPrices[Math.floor(finalPrices.length * 0.1)];
+                const baseCase = finalPrices[Math.floor(finalPrices.length * 0.5)];
+                const bullCase = finalPrices[Math.floor(finalPrices.length * 0.9)];
+                
+                const probAboveHigh = finalPrices.filter(p => p > high52Week).length / finalPrices.length;
+                const probLoss = finalPrices.filter(p => p < S0).length / finalPrices.length;
+                const probBelowLow = finalPrices.filter(p => p < low52Week).length / finalPrices.length;
+                const probGain20 = finalPrices.filter(p => p > S0 * 1.2).length / finalPrices.length;
+                
+                const highDiff = ((high52Week - S0) / Math.max(1, S0) * 100).toFixed(2);
+                const lowDiff = ((S0 - low52Week) / Math.max(1, S0) * 100).toFixed(2);
+                
+                const var1day = (S0 * sigma / Math.sqrt(252) * 1.645).toFixed(2);
+                const var1week = (S0 * sigma / Math.sqrt(52) * 1.645).toFixed(2);
+                const expectedPositive = (bullCase - S0).toFixed(2);
+                
+                updateDisplay(mean, median, stdDev, S0, bearCase, baseCase, bullCase, 
+                             probAboveHigh, probLoss, probBelowLow, probGain20, 
+                             highDiff, lowDiff, var1day, var1week, expectedPositive);
+                
+                // Update chart with simulation results
+                createMonteCarloChart(finalPrices, S0, mean, stdDev);
+                
+                loadingIndicator.style.display = 'none';
+            }, 100);
+        }
+        
+        // Monte Carlo simulation function
+        function runMonteCarloSimulation(S0, mu, sigma, T, numSimulations) {
+            const finalPrices = [];
+            const dt = T / 252; // Daily steps
+            
+            const drift = (mu - 0.5 * sigma * sigma) * dt;
+            const volatility = sigma * Math.sqrt(dt);
+            
+            for (let i = 0; i < numSimulations; i++) {
+                let price = S0;
+                
+                for (let j = 0; j < 252; j++) { // 252 trading days per year
+                    const random = Math.sqrt(-2 * Math.log(Math.random())) * 
+                                  Math.cos(2 * Math.PI * Math.random());
+                    price = price * Math.exp(drift + volatility * random);
+                }
+                
+                finalPrices.push(price);
+            }
+            
+            return { finalPrices };
+        }
+        
+        // Update display with results
+        function updateDisplay(mean, median, stdDev, S0, bearCase, baseCase, bullCase,
+                              probAboveHigh, probLoss, probBelowLow, probGain20,
+                              highDiff, lowDiff, var1day, var1week, expectedPositive) {
+            
+            // Update statistics displays
+            elements.meanPrice.textContent = mean.toFixed(2);
+            elements.medianPrice.textContent = median.toFixed(2);
+            elements.stdDev.textContent = stdDev.toFixed(2);
+            
+            // Update scenario displays
+            elements.bearCase.textContent = bearCase.toFixed(2);
+            elements.baseCase.textContent = baseCase.toFixed(2);
+            elements.bullCase.textContent = bullCase.toFixed(2);
+            
+            const bearChange = ((bearCase - S0) / Math.max(1, S0) * 100).toFixed(2);
+            const baseChange = ((baseCase - S0) / Math.max(1, S0) * 100).toFixed(2);
+            const bullChange = ((bullCase - S0) / Math.max(1, S0) * 100).toFixed(2);
+            
+            elements.bearChange.textContent = `${bearChange}%`;
+            elements.baseChange.textContent = `${baseChange}%`;
+            elements.bullChange.textContent = `${bullChange}%`;
+            
+            // Update probability displays
+            elements.probAboveHigh.textContent = `${(probAboveHigh * 100).toFixed(1)}%`;
+            elements.probLoss.textContent = `${(probLoss * 100).toFixed(1)}%`;
+            elements.probBelowLow.textContent = `${(probBelowLow * 100).toFixed(1)}%`;
+            elements.probGain20.textContent = `${(probGain20 * 100).toFixed(1)}%`;
+            
+            elements.highDiff.textContent = `+${highDiff}% from current`;
+            elements.lowDiff.textContent = `-${lowDiff}% from current`;
+            
+            // Update risk displays
+            elements.var1day.textContent = var1day;
+            elements.var1week.textContent = var1week;
+            elements.expectedPositive.textContent = expectedPositive;
+        }
+        
+        // Cumulative normal distribution
+        function cumulativeNormal(x, mean, std) {
+            const z = (x - mean) / std;
+            const t = 1 / (1 + 0.2316419 * Math.abs(z));
+            const d = 0.3989423 * Math.exp(-z * z / 2);
+            let probability = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+            
+            if (z > 0) {
+                probability = 1 - probability;
+            }
+            return probability;
+        }
+        
+        // Create chart for analytical distribution
+        function createAnalyticalChart(currentPrice, mean, stdDev, bearCase, baseCase, bullCase) {
+            const ctx = document.getElementById('simulationChart').getContext('2d');
+            const colors = getThemeColors();
+            
+            // Calculate distribution range
+            const min = Math.max(0, mean - 3 * stdDev);
+            const max = mean + 3 * stdDev;
+            const steps = 50;
+            
+            // Generate normal distribution data
+            const labels = [];
+            const data = [];
+            
+            for (let i = 0; i <= steps; i++) {
+                const x = min + (max - min) * i / steps;
+                labels.push(x.toFixed(0));
+                
+                // Normal distribution PDF
+                const pdf = Math.exp(-0.5 * Math.pow((x - mean) / stdDev, 2)) / (stdDev * Math.sqrt(2 * Math.PI));
+                data.push(pdf * 1000); // Scale for visibility
+            }
+            
+            // Destroy existing chart if it exists
+            if (myChart) {
+                myChart.destroy();
+            }
+            
+            // Create new chart
+            myChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Analytical Distribution',
+                        data: data,
+                        borderColor: colors.line,
+                        backgroundColor: colors.fill,
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.3,
+                        pointRadius: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { 
+                            display: false 
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const price = labels[context.dataIndex];
+                                    const density = context.parsed.y.toFixed(4);
+                                    return `Price: ${price} | Density: ${density}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Stock Price',
+                                color: colors.text,
+                                font: {
+                                    size: 14,
+                                    weight: 'bold'
+                                }
+                            },
+                            grid: {
+                                color: colors.grid,
+                                drawBorder: true,
+                                borderColor: colors.border
+                            },
+                            ticks: {
+                                color: colors.textSecondary
+                            }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: 'Probability Density',
+                                color: colors.text,
+                                font: {
+                                    size: 14,
+                                    weight: 'bold'
+                                }
+                            },
+                            grid: {
+                                color: colors.grid,
+                                drawBorder: true,
+                                borderColor: colors.border
+                            },
+                            ticks: {
+                                color: colors.textSecondary
+                            },
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Create chart for Monte Carlo results
+        function createMonteCarloChart(finalPrices, currentPrice, mean, stdDev) {
+            const ctx = document.getElementById('simulationChart').getContext('2d');
+            const colors = getThemeColors();
+            
+            // Create histogram from simulation results
+            const bins = 20;
+            const min = Math.min(...finalPrices);
+            const max = Math.max(...finalPrices);
+            const binWidth = (max - min) / bins;
+            
+            const histogram = new Array(bins).fill(0);
+            finalPrices.forEach(price => {
+                const binIndex = Math.min(bins - 1, Math.floor((price - min) / binWidth));
+                histogram[binIndex]++;
+            });
+            
+            // Normalize histogram
+            const maxCount = Math.max(...histogram);
+            const normalizedHistogram = histogram.map(count => (count / maxCount) * 100);
+            
+            // Create labels for bins
+            const labels = [];
+            for (let i = 0; i < bins; i++) {
+                labels.push((min + i * binWidth).toFixed(0));
+            }
+            
+            // Destroy existing chart if it exists
+            if (myChart) {
+                myChart.destroy();
+            }
+            
+            // Create new chart
+            myChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Monte Carlo Results',
+                        data: normalizedHistogram,
+                        backgroundColor: colors.fill.replace('0.1', '0.3'),
+                        borderColor: colors.line,
+                        borderWidth: 1,
+                        borderRadius: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { 
+                            display: false 
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const price = labels[context.dataIndex];
+                                    const frequency = histogram[context.dataIndex];
+                                    const percentage = ((frequency / finalPrices.length) * 100).toFixed(1);
+                                    return `Price: ${price} | Frequency: ${frequency} (${percentage}%)`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Stock Price',
+                                color: colors.text,
+                                font: {
+                                    size: 14,
+                                    weight: 'bold'
+                                }
+                            },
+                            grid: {
+                                color: colors.grid,
+                                drawBorder: true,
+                                borderColor: colors.border
+                            },
+                            ticks: {
+                                color: colors.textSecondary
+                            }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: 'Frequency (%)',
+                                color: colors.text,
+                                font: {
+                                    size: 14,
+                                    weight: 'bold'
+                                }
+                            },
+                            grid: {
+                                color: colors.grid,
+                                drawBorder: true,
+                                borderColor: colors.border
+                            },
+                            ticks: {
+                                color: colors.textSecondary
+                            },
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Update chart colors when theme changes
+        function updateChartColors() {
+            if (!myChart) return;
+            
+            const colors = getThemeColors();
+            
+            // Update dataset colors
+            if (myChart.data.datasets[0].type === 'line') {
+                myChart.data.datasets[0].borderColor = colors.line;
+                myChart.data.datasets[0].backgroundColor = colors.fill;
+            } else {
+                myChart.data.datasets[0].backgroundColor = colors.fill.replace('0.1', '0.3');
+                myChart.data.datasets[0].borderColor = colors.line;
+            }
+            
+            // Update scales colors
+            myChart.options.scales.x.title.color = colors.text;
+            myChart.options.scales.x.grid.color = colors.grid;
+            myChart.options.scales.x.ticks.color = colors.textSecondary;
+            
+            myChart.options.scales.y.title.color = colors.text;
+            myChart.options.scales.y.grid.color = colors.grid;
+            myChart.options.scales.y.ticks.color = colors.textSecondary;
+            
+            myChart.update();
+        }
+        
+        // Initialize - Run analysis on load
+        document.addEventListener('DOMContentLoaded', function() {
+            // Initialize current price display
+            elements.currentPriceDisplay.textContent = parseFloat(currentPriceInput.value).toFixed(2);
+            
+            // Hide simulation group initially
+            simulationGroup.style.display = 'none';
+            
+            // Run initial analysis
+            setTimeout(runAnalysis, 100);
+        });
+        
+        // Run analysis on button click
+        runBtn.addEventListener('click', runAnalysis);
+    </script>
+</body>
+</html>
